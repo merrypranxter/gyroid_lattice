@@ -63,7 +63,8 @@ float mapScene(vec3 p, out vec3 normal, out float rawField) {
 }
 
 vec3 palette(float x) {
-  return texture(u_paletteTex, vec2(clamp(x, 0.0, 1.0), 0.5)).rgb;
+  // u_paletteTex is CLAMP_TO_EDGE, so out-of-range x is already handled.
+  return texture(u_paletteTex, vec2(x, 0.5)).rgb;
 }
 
 // Fake structural-color iridescence: thin-film phase shift driven by
@@ -141,7 +142,10 @@ void main() {
       rawField = stepField;
       break;
     }
-    t += max(abs(d), 0.001) * 0.55;
+    // Clamp the step: near critical points (∇F → 0) the gradient-normalized
+    // distance estimate can explode and overshoot whole lattice chambers.
+    float stepSize = min(max(abs(d), 0.001) * 0.55, 1.5 / u_scale);
+    t += stepSize;
     if (t > MAX_DIST) break;
   }
 

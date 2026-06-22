@@ -12,7 +12,8 @@ uniform vec2 u_resolution;
 uniform float u_time;
 
 vec3 sampleScene(vec2 uv) {
-  return texture(u_scene, clamp(uv, 0.0, 1.0)).rgb;
+  // u_scene is CLAMP_TO_EDGE, so out-of-range uv is already handled.
+  return texture(u_scene, uv).rgb;
 }
 
 vec3 chromaticAberration(vec2 uv) {
@@ -23,21 +24,25 @@ vec3 chromaticAberration(vec2 uv) {
   return vec3(r, g, b);
 }
 
+// Gaussian-weighted 5x5 tap. Normalizing by the *applied* weight sum (not a
+// flat tap count) keeps small bright features — thin neon lines, specular
+// highlights — from getting diluted by surrounding dark taps.
 vec3 bloom(vec2 uv) {
   vec2 px = 1.0 / u_resolution;
   vec3 sum = vec3(0.0);
-  float total = 0.0;
+  float totalWeight = 0.0;
   for (int x = -2; x <= 2; x++) {
     for (int y = -2; y <= 2; y++) {
       vec2 offset = vec2(float(x), float(y)) * px * 2.5;
+      float gaussian = exp(-(float(x * x + y * y)) * 0.22);
       vec3 s = sampleScene(uv + offset);
       float bright = max(max(s.r, s.g), s.b);
-      float weight = smoothstep(0.6, 1.5, bright);
+      float weight = smoothstep(0.6, 1.5, bright) * gaussian;
       sum += s * weight;
-      total += 1.0;
+      totalWeight += gaussian;
     }
   }
-  return sum / total;
+  return sum / max(totalWeight, 1e-4);
 }
 
 void main() {
