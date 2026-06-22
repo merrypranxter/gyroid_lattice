@@ -7,7 +7,9 @@ const canvas = document.createElement('canvas');
 document.body.appendChild(canvas);
 const gl = canvas.getContext('webgl2');
 if (!gl) throw new Error('WebGL2 not supported');
-gl.getExtension('EXT_color_buffer_float');
+// Float FBOs (needed for HDR bloom) require this extension; fall back to a
+// plain RGBA8 target — clamped but still functional — when it's missing.
+const supportsFloatBuffer = !!gl.getExtension('EXT_color_buffer_float');
 
 const hud = document.createElement('div');
 hud.id = 'hud';
@@ -77,12 +79,19 @@ function linkProgram(vsSource, fsSource) {
 
 // raymarch.frag declares `#version 300 es` itself; the surface engines are
 // plain GLSL functions concatenated in right after the version pragma.
+// Splits on lines (handling \r\n) and locates the directive dynamically,
+// rather than assuming a fixed byte offset, so CRLF checkouts still compile.
 function spliceSurfaceEngines(raymarchSource, engineSources) {
-  const versionLine = '#version 300 es\n';
-  const precisionLine = 'precision highp float;\n';
-  const body = raymarchSource.slice(versionLine.length);
+  const lines = raymarchSource.split(/\r?\n/);
+  const versionIndex = lines.findIndex((line) => line.trim().startsWith('#version'));
+  if (versionIndex === -1) {
+    throw new Error('No #version directive found in raymarch shader');
+  }
+  const before = lines.slice(0, versionIndex + 1).join('\n');
+  const after = lines.slice(versionIndex + 1).join('\n');
+  const precisionLine = 'precision highp float;';
   // precision must be declared before the spliced engine functions use floats
-  return versionLine + precisionLine + engineSources.join('\n') + '\n' + body;
+  return `${before}\n${precisionLine}\n${engineSources.join('\n')}\n${after}`;
 }
 
 async function buildPrograms() {
@@ -110,9 +119,13 @@ function createSceneFBO(width, height) {
   if (sceneTex) gl.deleteTexture(sceneTex);
   if (sceneFBO) gl.deleteFramebuffer(sceneFBO);
 
+  const [internalFormat, type] = supportsFloatBuffer
+    ? [gl.RGBA16F, gl.HALF_FLOAT]
+    : [gl.RGBA8, gl.UNSIGNED_BYTE];
+
   sceneTex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, sceneTex);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, width, height, 0, gl.RGBA, gl.HALF_FLOAT, null);
+  gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, width, height, 0, gl.RGBA, type, null);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -121,6 +134,11 @@ function createSceneFBO(width, height) {
   sceneFBO = gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFBO);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sceneTex, 0);
+  const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+  if (status !== gl.FRAMEBUFFER_COMPLETE) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    throw new Error(`scene framebuffer incomplete: 0x${status.toString(16)}`);
+  }
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 }
 
