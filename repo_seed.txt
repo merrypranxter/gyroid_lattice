@@ -1,0 +1,59 @@
+# gyroid_lattice
+
+> triply periodic minimal surfaces. gyroid, schwarz P/D, neovius — infinite smooth periodic skins dividing space into two interpenetrating labyrinths. no straight lines, no self-intersection. butterfly wings and 3d-print infill. raymarched.
+
+**Archetype:** SURFACE (raymarched implicit, on the `raymarching`/`sdf_fields` kit).
+
+## File Tree
+```
+gyroid_lattice/
+├── README.md
+├── repo_seed.txt
+├── context.manifest.json
+├── .gitignore
+├── index.html
+├── src/
+│ ├── js/
+│ │ ├── main.js
+│ │ └── color-maps.js
+│ └── shaders/
+│ ├── surfaces/
+│ │ ├── gyroid.glsl
+│ │ ├── schwarz-p.glsl
+│ │ ├── schwarz-d.glsl
+│ │ └── neovius.glsl
+│ ├── raymarch.frag
+│ └── post-process.frag
+└── docs/
+ ├── math-reference.md
+ └── visual-targets.md
+```
+
+## Engines (implicit level sets, `F(p) = t`)
+- **gyroid** — `sin x cos y + sin y cos z + sin z cos x = t`
+- **schwarz-p** — `cos x + cos y + cos z = t`
+- **schwarz-d** — the diamond surface form
+- **neovius** — `3(cos x+cos y+cos z) + 4 cos x cos y cos z = t`
+`t` = volume fraction (sheet thickness / which labyrinth dominates). Modes: isosurface, thickened shell (`|F−t| < ε`), slice.
+
+## Pipeline
+Raymarch `F(p)−t = 0`: step along ray (conservative — these aren't true SDFs), detect sign change, refine, normal = `normalize(∇F)`, shade (fresnel / matcap / iridescent) → bloom/fog post.
+
+## Aesthetic regimes
+- **butterfly_chitin** — gyroid, thin shell, structural-color iridescent shading → the wing-scale look.
+- **print_infill** — engineering matcap, slicing animation, clinical.
+- **labyrinth_descent** — fly through the channels, neon interior glow, depth fog.
+- **phase_breathe** — animate `t` → the two labyrinths swell and shrink, hypnotic.
+
+params: `surface_type, level_t, scale, thickness, mode(isosurface|shell|slice), shading`
+
+## Palette
+iridescent chitin (borrow `structural_color`/`thin_film_iridescence`); clinical matcap; neon interior.
+
+## Gotchas
+- TPMS eqs are **not true SDFs** → small conservative steps or gradient-normalized distance to avoid overshoot.
+- normal from the analytic gradient `∇F`.
+- gyroid is the star, but ship the family.
+
+## Ecosystem hooks
+Built on `raymarching` + `sdf_fields`. Shading borrows `structural_color` + `thin_film_iridescence` (chitin mode). Pairs with `crystalline`, `minerals`.
