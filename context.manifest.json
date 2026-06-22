@@ -1,0 +1,28 @@
+{
+  "name": "gyroid_lattice",
+  "type": "SURFACE",
+  "title": "Gyroid Lattice \u2014 Triply Periodic Minimal Surfaces",
+  "brief": "Raymarched implicit surfaces: gyroid, Schwarz P/D, Neovius. Infinite periodic labyrinths. Not true SDFs \u2014 conservative stepping required. Built on raymarching kit.",
+  "inputs": [],
+  "outputs": [
+    "surface_render"
+  ],
+  "tags": [
+    "generator",
+    "surface",
+    "raymarching",
+    "tpms",
+    "gyroid",
+    "minimal-surface"
+  ],
+  "adjacency": [
+    "raymarching",
+    "sdf_fields",
+    "structural_color",
+    "thin_film_iridescence",
+    "crystalline",
+    "minerals"
+  ],
+  "status": "seed",
+  "batch": "C"
+}
